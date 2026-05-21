@@ -1,0 +1,16 @@
+{
+  "agent_id": "android-node-1",
+  "success_mode": "any",
+  "timeweb": {
+    "name": "timeweb-example",
+    "count": 1,
+    "name_prefix": "ipparser-node",
+    "os_id": 99,
+    "availability_zone": "msk-1",
+    "configurator_id": 31,
+    "cpu": 1,
+    "ram_gb": 1,
+    "disk_gb": 15,
+    "attach_public_ipv4": true
+  }
+}

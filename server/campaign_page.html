@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IPParser Campaign</title>
+  <style>
+    :root {
+      --bg: #0f1720;
+      --panel: #162231;
+      --panel-2: #1c2d42;
+      --text: #e8f0f7;
+      --muted: #95a8bb;
+      --good: #2ecc71;
+      --bad: #ff6b6b;
+      --warn: #ffb347;
+      --line: rgba(255,255,255,.08);
+      --accent: #58c4dd;
+      --accent-2: #ffcf6e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(88,196,221,.14), transparent 35%),
+        radial-gradient(circle at top right, rgba(255,179,71,.10), transparent 28%),
+        linear-gradient(180deg, #0b1118, var(--bg));
+    }
+    .wrap {
+      width: min(1500px, calc(100vw - 24px));
+      margin: 16px auto 32px;
+    }
+    .hero, .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 20px 50px rgba(0,0,0,.2);
+    }
+    .hero {
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.05;
+      letter-spacing: -.03em;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+    h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: var(--accent-2);
+      letter-spacing: .01em;
+    }
+    .muted { color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .stat {
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .stat .k {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .stat .v {
+      margin-top: 8px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1.9fr .9fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .panel {
+      padding: 18px;
+    }
+    .controls {
+      position: sticky;
+      top: 12px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+    }
+    .badge.running, .badge.probing, .badge.waiting_probe_slot { color: var(--accent); }
+    .badge.completed { color: var(--good); }
+    .badge.failed, .badge.probe_failed, .badge.infra_failed { color: var(--bad); }
+    .badge.stopped, .badge.idle, .badge.limit_reached { color: var(--warn); }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .form-grid.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+    }
+    .field textarea {
+      min-height: 132px;
+      resize: vertical;
+      font-family: Consolas, "SFMono-Regular", monospace;
+      font-size: 12px;
+    }
+    .checkboxes {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .checkbox {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.02);
+    }
+    .checkbox input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+    }
+    .actions,
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      border: 1px solid rgba(255,255,255,.09);
+      background: linear-gradient(180deg, rgba(88,196,221,.22), rgba(88,196,221,.12));
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .12s ease, opacity .12s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button.secondary {
+      background: rgba(255,255,255,.04);
+    }
+    button.warn {
+      background: linear-gradient(180deg, rgba(255,179,71,.18), rgba(255,179,71,.08));
+    }
+    button.danger {
+      background: linear-gradient(180deg, rgba(255,107,107,.22), rgba(255,107,107,.10));
+    }
+    button:disabled {
+      opacity: .5;
+      cursor: default;
+      transform: none;
+    }
+    .status-line {
+      min-height: 20px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .status-line.good { color: var(--good); }
+    .status-line.bad { color: var(--bad); }
+    .status-line.warn { color: var(--warn); }
+    .provider {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .provider-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+    .provider-title {
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .provider-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .cell {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.02);
+    }
+    .cell .k {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .cell .v {
+      margin-top: 6px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    code {
+      font-family: Consolas, "SFMono-Regular", monospace;
+      color: #d8efff;
+      word-break: break-all;
+    }
+    .ok { color: var(--good); font-weight: 700; }
+    .fail { color: var(--bad); font-weight: 700; }
+    .warn { color: var(--warn); font-weight: 700; }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      color: #d4dfeb;
+    }
+    .log {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .log:last-child { border-bottom: 0; }
+    .log-meta {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .help {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.02);
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .zones-preview {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .empty {
+      padding: 10px 0;
+      color: var(--muted);
+    }
+    .hidden {
+      display: none !important;
+    }
+    @media (max-width: 1350px) {
+      .layout { grid-template-columns: 1fr; }
+      .controls { position: static; }
+    }
+    @media (max-width: 1000px) {
+      .grid, .kv, .form-grid, .form-grid.three { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 760px) {
+      .grid, .kv, .form-grid, .form-grid.three { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Campaign Monitor</h1>
+      <div class="muted">Панель управления ротацией. Здесь можно самому настроить Yandex-кампанию, сохранить конфиг и запустить прогон без ручной правки JSON.</div>
+      <div class="grid">
+        <div class="stat"><div class="k">Состояние</div><div class="v" id="campaign-state">-</div></div>
+        <div class="stat"><div class="k">Текущая фаза</div><div class="v" id="campaign-phase">-</div></div>
+        <div class="stat"><div class="k">Провайдеров</div><div class="v" id="campaign-providers">0</div></div>
+        <div class="stat"><div class="k">Обновлено</div><div class="v" id="campaign-updated">-</div></div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="panel controls">
+        <h2>Управление</h2>
+
+        <div class="field">
+          <label for="admin-token">Admin Token</label>
+          <input id="admin-token" type="password" placeholder="Bearer token для save/start/stop">
+        </div>
+
+        <div class="actions">
+          <button class="secondary" id="save-token-btn">Сохранить токен</button>
+          <button class="secondary" id="load-config-btn">Загрузить конфиг</button>
+          <button class="secondary" id="load-agents-btn">Обновить агентов</button>
+        </div>
+
+        <div class="field" style="margin-top: 14px;">
+          <label for="config-path">Конфиг</label>
+          <select id="config-path"></select>
+        </div>
+
+        <div class="help">
+          `parallel_workers` задаёт число Yandex VM.
+          `max_concurrent_agent_probes` задаёт, сколько из них одновременно можно отдавать агентам.
+          Если агент обновлён на batch probing, на одном телефоне можно поднимать это значение выше `1`.
+          Для режима `8 IP параллельно` при текущих проверках `ping + tcp` ставь `max_concurrent_agent_probes = 8`.
+        </div>
+
+        <h3 style="margin-top: 18px;">Общее</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="agent-id">Агент</label>
+            <select id="agent-id"></select>
+          </div>
+          <div class="field">
+            <label for="job-timeout-seconds">Job timeout, сек</label>
+            <input id="job-timeout-seconds" type="number" min="30" step="30">
+          </div>
+          <div class="field">
+            <label for="max-concurrent-agent-probes">Одновременных probe</label>
+            <input id="max-concurrent-agent-probes" type="number" min="1" step="1">
+          </div>
+          <div class="field">
+            <label for="config-mode">Config mode</label>
+            <input id="config-mode" type="text" readonly>
+          </div>
+        </div>
+
+        <h3 style="margin-top: 18px;">Agent Live</h3>
+        <div class="kv" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px;">
+          <div class="cell"><div class="k">State</div><div class="v" id="agent-live-state">-</div></div>
+          <div class="cell"><div class="k">Last Seen</div><div class="v" id="agent-live-seen">-</div></div>
+          <div class="cell"><div class="k">Mobile IP</div><div class="v" id="agent-live-mobile-ip">-</div></div>
+          <div class="cell"><div class="k">Interface</div><div class="v" id="agent-live-interface">-</div></div>
+          <div class="cell"><div class="k">Version</div><div class="v" id="agent-live-version">-</div></div>
+          <div class="cell"><div class="k">Pending Cmd</div><div class="v" id="agent-live-pending">-</div></div>
+        </div>
+        <div class="help" id="agent-live-extra">-</div>
+
+        <h3 style="margin-top: 18px;">Manual Probe</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="manual-probe-target">IP / Domain</label>
+            <input id="manual-probe-target" type="text" placeholder="1.1.1.1 или example.com">
+          </div>
+          <div class="field">
+            <label for="manual-probe-type">Check</label>
+            <select id="manual-probe-type">
+              <option value="ping">ping</option>
+              <option value="tcp">tcp</option>
+              <option value="http">http</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="manual-probe-port">Port</label>
+            <input id="manual-probe-port" type="number" min="1" max="65535" value="443">
+          </div>
+          <div class="field">
+            <label for="manual-probe-timeout">Timeout, сек</label>
+            <input id="manual-probe-timeout" type="number" min="1" step="1" value="5">
+          </div>
+        </div>
+        <div class="actions">
+          <button class="secondary" id="manual-probe-btn">Проверить агентом</button>
+        </div>
+        <pre id="manual-probe-result">-</pre>
+
+        <div id="yandex-config-section">
+          <h3 style="margin-top: 18px;">Yandex</h3>
+          <div class="quick-actions">
+            <button class="secondary" data-workers="4">4 VM</button>
+            <button class="secondary" data-workers="8">8 VM</button>
+            <button class="secondary" data-workers="12">12 VM</button>
+          </div>
+
+          <div class="form-grid three" style="margin-top: 12px;">
+            <div class="field">
+              <label for="parallel-workers">Yandex workers</label>
+              <input id="parallel-workers" type="number" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="max-attempts">Max attempts</label>
+              <input id="max-attempts" type="number" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="name-prefix">Name prefix</label>
+              <input id="name-prefix" type="text">
+            </div>
+            <div class="field">
+              <label for="cores">Cores</label>
+              <input id="cores" type="number" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="memory-gb">Memory GB</label>
+              <input id="memory-gb" type="number" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="disk-gb">Disk GB</label>
+              <input id="disk-gb" type="number" min="5" step="1">
+            </div>
+            <div class="field">
+              <label for="core-fraction">Core fraction</label>
+              <input id="core-fraction" type="number" min="5" step="5">
+            </div>
+            <div class="field">
+              <label for="local-ready-timeout">Local ready timeout</label>
+              <input id="local-ready-timeout" type="number" min="5" step="5">
+            </div>
+            <div class="field">
+              <label for="local-ready-poll-interval">Local ready poll</label>
+              <input id="local-ready-poll-interval" type="number" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="operation-timeout">Operation timeout</label>
+              <input id="operation-timeout" type="number" min="30" step="30">
+            </div>
+            <div class="field">
+              <label for="filtered-prefix-delay">Filtered prefix delay, sec</label>
+              <input id="filtered-prefix-delay" type="number" min="0" step="0.1">
+            </div>
+          </div>
+
+          <div class="checkboxes">
+            <label class="checkbox"><input id="stop-on-accept" type="checkbox"> <span>Остановить кампанию на первом accepted</span></label>
+            <label class="checkbox"><input id="delete-instance-on-finish" type="checkbox"> <span>Удалять VM после reject, если accepted не найден</span></label>
+            <label class="checkbox"><input id="stop-on-local-failure" type="checkbox"> <span>Останавливать worker при local 443 fail</span></label>
+          </div>
+
+          <div class="field" style="margin-top: 12px;">
+            <label for="zone-subnet-pairs">Zone / Subnet pairs (JSON)</label>
+            <textarea id="zone-subnet-pairs"></textarea>
+            <div class="zones-preview" id="zones-preview">-</div>
+          </div>
+        </div>
+
+        <div id="timeweb-config-section" class="hidden">
+          <h3 style="margin-top: 18px;">Timeweb Fresh VM</h3>
+          <div class="help">
+            Этот режим запускает готовый Timeweb fresh-VM конфиг прямо из /campaign.
+            Секция Yandex не применяется. Можно жать `Запустить` без сохранения или `Сохранить и запустить`,
+            если ты менял только общие поля вроде agent/job timeout.
+          </div>
+          <div id="timeweb-config-summary" class="kv" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px;"></div>
+        </div>
+
+        <div class="actions">
+          <button id="save-config-btn">Сохранить конфиг</button>
+          <button class="secondary" id="start-campaign-btn">Запустить</button>
+          <button class="warn" id="save-and-start-btn">Сохранить и запустить</button>
+          <button class="danger" id="stop-campaign-btn">Остановить</button>
+        </div>
+
+        <div class="status-line" id="control-status"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Провайдеры</h2>
+        <div id="providers"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Лог кампании</h2>
+        <div id="logs"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TOKEN_KEY = 'ipparser-admin-token';
+    let currentConfigPayload = null;
+    let manualProbePollTimer = null;
+
+    function detectConfigMode(config) {
+      const accounts = Array.isArray(config?.timeweb_accounts) ? config.timeweb_accounts : [];
+      if (accounts.some((account) => String(account?.mode || account?.rotation_mode || '').toLowerCase() === 'fresh_vm' || String(account?.mode || account?.rotation_mode || '').toLowerCase() === 'freshvm')) {
+        return 'timeweb_freshvm';
+      }
+      if (config?.yandex) return 'yandex';
+      return 'generic';
+    }
+
+    function esc(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+    }
+
+    function stateBadge(state) {
+      const value = esc(state || 'unknown');
+      return `<span class="badge ${value.toLowerCase()}">${value}</span>`;
+    }
+
+    function fmtTs(value) {
+      if (!value) return '-';
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? esc(value) : d.toLocaleString();
+    }
+
+    function setStatus(message, tone = '') {
+      const el = document.getElementById('control-status');
+      el.textContent = message || '';
+      el.className = `status-line ${tone}`.trim();
+    }
+
+    function getToken() {
+      return document.getElementById('admin-token').value.trim();
+    }
+
+    function saveToken() {
+      localStorage.setItem(TOKEN_KEY, getToken());
+      setStatus('Токен сохранён в браузере.', 'good');
+    }
+
+    function authHeaders() {
+      const token = getToken();
+      if (!token) {
+        throw new Error('Сначала вставь admin token.');
+      }
+      return { Authorization: `Bearer ${token}` };
+    }
+
+    async function apiFetch(url, options = {}, needsAuth = true) {
+      const headers = { ...(options.headers || {}) };
+      if (needsAuth) Object.assign(headers, authHeaders());
+      const response = await fetch(url, { ...options, headers });
+      if (!response.ok) {
+        let detail = `${response.status} ${response.statusText}`;
+        try {
+          const payload = await response.json();
+          detail = payload.detail || detail;
+        } catch (_) {}
+        throw new Error(detail);
+      }
+      return response;
+    }
+
+    function readInt(id, fallback = 0) {
+      const raw = document.getElementById(id).value.trim();
+      const value = Number.parseInt(raw, 10);
+      return Number.isFinite(value) ? value : fallback;
+    }
+
+    function readFloat(id, fallback = 0) {
+      const raw = document.getElementById(id).value.trim();
+      const value = Number.parseFloat(raw);
+      return Number.isFinite(value) ? value : fallback;
+    }
+
+    function readStr(id, fallback = '') {
+      const value = document.getElementById(id).value.trim();
+      return value || fallback;
+    }
+
+    function readCheckbox(id) {
+      return document.getElementById(id).checked;
+    }
+
+    function ensureConfigLoaded() {
+      if (!currentConfigPayload || !currentConfigPayload.config) {
+        throw new Error('Сначала загрузи конфиг.');
+      }
+      return JSON.parse(JSON.stringify(currentConfigPayload.config));
+    }
+
+    function setSelectValue(select, value) {
+      if (!value) return;
+      const options = Array.from(select.options || []);
+      if (options.some((option) => option.value === value)) {
+        select.value = value;
+        return;
+      }
+      const extra = document.createElement('option');
+      extra.value = value;
+      extra.textContent = value;
+      select.appendChild(extra);
+      select.value = value;
+    }
+
+    function renderTimewebConfigSummary(config) {
+      const root = document.getElementById('timeweb-config-summary');
+      const accounts = Array.isArray(config?.timeweb_accounts) ? config.timeweb_accounts : [];
+      if (!accounts.length) {
+        root.innerHTML = '<div class="cell"><div class="k">Accounts</div><div class="v">0</div></div>';
+        return;
+      }
+      root.innerHTML = accounts.map((account) => `
+        <div class="cell">
+          <div class="k">${esc(account?.name || 'timeweb')}</div>
+          <div class="v">${esc(account?.availability_zone || '-')}</div>
+          <div class="muted" style="margin-top: 6px;">
+            mode=${esc(account?.mode || account?.rotation_mode || '-')}
+            | stop_on_accept=${esc(Boolean(account?.stop_on_accept))}
+            | local_fail_stop=${esc(Boolean(account?.stop_on_local_failure))}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function applyConfigMode(config) {
+      const mode = detectConfigMode(config);
+      document.getElementById('config-mode').value = mode;
+      document.getElementById('yandex-config-section').classList.toggle('hidden', mode !== 'yandex');
+      document.getElementById('timeweb-config-section').classList.toggle('hidden', mode !== 'timeweb_freshvm');
+      if (mode === 'timeweb_freshvm') {
+        renderTimewebConfigSummary(config);
+      } else {
+        document.getElementById('timeweb-config-summary').innerHTML = '';
+      }
+      return mode;
+    }
+
+    function setAgentLivePlaceholder(message = '-') {
+      document.getElementById('agent-live-state').textContent = message;
+      document.getElementById('agent-live-seen').textContent = '-';
+      document.getElementById('agent-live-mobile-ip').textContent = '-';
+      document.getElementById('agent-live-interface').textContent = '-';
+      document.getElementById('agent-live-version').textContent = '-';
+      document.getElementById('agent-live-pending').textContent = '-';
+      document.getElementById('agent-live-extra').textContent = '-';
+    }
+
+    function renderAgentLive(agent) {
+      const heartbeat = agent?.heartbeat || {};
+      const recentEvent = (agent?.recent_events || [])[0] || null;
+      document.getElementById('agent-live-state').innerHTML = stateBadge(heartbeat.status || 'unknown');
+      document.getElementById('agent-live-seen').textContent = fmtTs(agent?.last_seen_at);
+      document.getElementById('agent-live-mobile-ip').textContent = heartbeat.local_mobile_ip || '-';
+      document.getElementById('agent-live-interface').textContent = heartbeat.mobile_interface || '-';
+      document.getElementById('agent-live-version').textContent = heartbeat.version || '-';
+      document.getElementById('agent-live-pending').textContent = String(agent?.pending_commands ?? 0);
+      const extra = [
+        `Agent: ${agent?.agent_id || '-'}`,
+        `PID: ${heartbeat.pid ?? '-'}`,
+        `Uptime: ${heartbeat.uptime_seconds ?? '-'} sec`,
+        `Running IP: ${heartbeat.running_candidate_ip || '-'}`,
+        `Last event: ${recentEvent ? `${recentEvent.event_type} | ${recentEvent.message} | ${fmtTs(recentEvent.created_at)}` : '-'}`,
+      ];
+      document.getElementById('agent-live-extra').textContent = extra.join(' | ');
+    }
+
+    async function refreshAgentLive() {
+      const agentId = document.getElementById('agent-id').value;
+      if (!agentId) {
+        setAgentLivePlaceholder('not selected');
+        return;
+      }
+      if (!getToken()) {
+        setAgentLivePlaceholder('token required');
+        return;
+      }
+      try {
+        const response = await apiFetch(`/api/agents/${encodeURIComponent(agentId)}`, {}, true);
+        const payload = await response.json();
+        renderAgentLive(payload);
+      } catch (error) {
+        setAgentLivePlaceholder('unavailable');
+        document.getElementById('agent-live-extra').textContent = String(error);
+      }
+    }
+
+    function buildManualProbeCheck() {
+      const type = document.getElementById('manual-probe-type').value;
+      const timeout = readInt('manual-probe-timeout', 5);
+      if (type === 'ping') {
+        return { type: 'ping', count: 2, timeout_seconds: timeout };
+      }
+      const port = readInt('manual-probe-port', 443);
+      if (type === 'http') {
+        return { type: 'http', port, timeout_seconds: timeout, method: 'GET', path: '/', expect_statuses: [200, 204, 301, 302, 403] };
+      }
+      return { type: 'tcp', port, timeout_seconds: timeout };
+    }
+
+    function renderManualProbeJob(job) {
+      const candidate = (job.candidates || [])[0] || {};
+      const tasks = candidate.tasks || [];
+      const lines = [
+        `job: ${job.id}`,
+        `state: ${job.state}`,
+        `target: ${candidate.ip || '-'}`,
+        `candidate: ${candidate.state || '-'}`,
+        `accepted: ${(job.accepted_candidate_ips || []).join(', ') || '-'}`,
+        '',
+      ];
+      for (const task of tasks) {
+        const result = task.result || {};
+        lines.push(`${task.type}: ${task.state}`);
+        if (task.result) {
+          lines.push(`  success: ${result.success}`);
+          if (result.source_ip) lines.push(`  source_ip: ${result.source_ip}`);
+          if (result.latency_ms !== null && result.latency_ms !== undefined) lines.push(`  latency_ms: ${result.latency_ms}`);
+          if (result.packet_loss !== null && result.packet_loss !== undefined) lines.push(`  packet_loss: ${result.packet_loss}`);
+          if (result.http_status !== null && result.http_status !== undefined) lines.push(`  http_status: ${result.http_status}`);
+          if (result.error) lines.push(`  error: ${result.error}`);
+          if (result.stderr) lines.push(`  stderr: ${result.stderr}`);
+          if (result.stdout) lines.push(`  stdout: ${result.stdout}`.slice(0, 900));
+        }
+      }
+      document.getElementById('manual-probe-result').textContent = lines.join('\n');
+    }
+
+    async function pollManualProbe(jobId) {
+      const response = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}`, {}, true);
+      const job = await response.json();
+      renderManualProbeJob(job);
+      if (['pending', 'running'].includes(String(job.state))) {
+        manualProbePollTimer = setTimeout(() => pollManualProbe(jobId).catch((error) => {
+          document.getElementById('manual-probe-result').textContent = String(error);
+        }), 1500);
+      }
+    }
+
+    async function runManualProbe() {
+      const target = readStr('manual-probe-target');
+      if (!target) throw new Error('Введи IP или домен.');
+      const agentId = document.getElementById('agent-id').value;
+      if (!agentId) throw new Error('Выбери агента.');
+      if (manualProbePollTimer) {
+        clearTimeout(manualProbePollTimer);
+        manualProbePollTimer = null;
+      }
+      const check = buildManualProbeCheck();
+      const label = `manual-${check.type}-${target}-${new Date().toISOString().replaceAll(':', '').slice(0, 19)}`;
+      document.getElementById('manual-probe-result').textContent = 'queued...';
+      const response = await apiFetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          label,
+          agent_id: agentId,
+          success_mode: 'any',
+          candidates: [{ ip: target, metadata: { provider: 'manual_probe' } }],
+          checks: [check],
+        }),
+      }, true);
+      const job = await response.json();
+      renderManualProbeJob(job);
+      await pollManualProbe(job.id);
+    }
+
+    function renderZonePreview() {
+      try {
+        const pairs = JSON.parse(document.getElementById('zone-subnet-pairs').value || '[]');
+        const workers = Math.max(1, readInt('parallel-workers', 1));
+        const counts = new Map();
+        for (let index = 0; index < workers; index += 1) {
+          const pair = pairs[index % Math.max(1, pairs.length)] || {};
+          const zone = pair.zone_id || `zone-${index + 1}`;
+          counts.set(zone, (counts.get(zone) || 0) + 1);
+        }
+        const text = Array.from(counts.entries()).map(([zone, count]) => `${zone}: ${count}`).join(' • ');
+        document.getElementById('zones-preview').textContent = text || '-';
+      } catch (error) {
+        document.getElementById('zones-preview').textContent = `JSON error: ${error}`;
+      }
+    }
+
+    async function loadAgents() {
+      const response = await apiFetch('/api/agents', {}, true);
+      const data = await response.json();
+      const select = document.getElementById('agent-id');
+      const currentValue = select.value;
+      select.innerHTML = '';
+      const agents = data.agents || [];
+      if (!agents.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'Нет агентов';
+        select.appendChild(option);
+      } else {
+        for (const agent of agents) {
+          const option = document.createElement('option');
+          option.value = agent.agent_id;
+          option.textContent = `${agent.agent_id} (${agent.heartbeat?.status || 'unknown'})`;
+          select.appendChild(option);
+        }
+      }
+      if (currentValue) setSelectValue(select, currentValue);
+      await refreshAgentLive();
+    }
+
+    function populateConfigForm(payload) {
+      currentConfigPayload = payload;
+      const config = payload.config || {};
+      const mode = applyConfigMode(config);
+      const yandex = config.yandex || {};
+      const select = document.getElementById('config-path');
+      const currentPath = payload.config_path || '';
+      select.innerHTML = '';
+      for (const path of payload.available_config_paths || []) {
+        const option = document.createElement('option');
+        option.value = path;
+        option.textContent = path;
+        select.appendChild(option);
+      }
+      setSelectValue(select, currentPath);
+      setSelectValue(document.getElementById('agent-id'), config.agent_id || '');
+      document.getElementById('job-timeout-seconds').value = config.job_timeout_seconds ?? 600;
+      document.getElementById('max-concurrent-agent-probes').value = config.max_concurrent_agent_probes ?? 1;
+      document.getElementById('parallel-workers').value = yandex.parallel_workers ?? 4;
+      document.getElementById('max-attempts').value = yandex.max_attempts ?? 1000000;
+      document.getElementById('name-prefix').value = yandex.name_prefix ?? 'ipparser-yc';
+      document.getElementById('cores').value = yandex.cores ?? 2;
+      document.getElementById('memory-gb').value = yandex.memory_gb ?? 2;
+      document.getElementById('disk-gb').value = yandex.disk_gb ?? 15;
+      document.getElementById('core-fraction').value = yandex.core_fraction ?? 20;
+      document.getElementById('local-ready-timeout').value = yandex.local_ready_timeout ?? 90;
+      document.getElementById('local-ready-poll-interval').value = yandex.local_ready_poll_interval ?? 3;
+      document.getElementById('operation-timeout').value = yandex.operation_timeout ?? 900;
+      document.getElementById('filtered-prefix-delay').value = yandex.filtered_prefix_min_interval_seconds ?? 1.5;
+      document.getElementById('stop-on-accept').checked = Boolean(yandex.stop_on_accept);
+      document.getElementById('delete-instance-on-finish').checked = Boolean(yandex.delete_instance_on_finish);
+      document.getElementById('stop-on-local-failure').checked = yandex.stop_on_local_failure !== false;
+      document.getElementById('zone-subnet-pairs').value = JSON.stringify(yandex.zone_subnet_pairs || [], null, 2);
+      if (mode !== 'yandex') {
+        document.getElementById('zone-subnet-pairs').value = JSON.stringify(yandex.zone_subnet_pairs || [], null, 2);
+      }
+      renderZonePreview();
+      refreshAgentLive();
+    }
+
+    async function loadConfig(options = {}) {
+      const { silent = false, configPath: explicitConfigPath = null } = options;
+      const configPath = explicitConfigPath ?? document.getElementById('config-path').value;
+      const query = configPath ? `?config_path=${encodeURIComponent(configPath)}` : '';
+      const response = await apiFetch(`/api/campaign/config${query}`, {}, true);
+      const payload = await response.json();
+      populateConfigForm(payload);
+      if (!silent) {
+        setStatus('Конфиг загружен.', 'good');
+      }
+      return payload;
+    }
+
+    async function ensureSelectedConfigLoaded() {
+      const selectedPath = document.getElementById('config-path').value;
+      const loadedPath = currentConfigPayload?.config_path || '';
+      if (!currentConfigPayload || !currentConfigPayload.config) {
+        return loadConfig({ silent: true, configPath: selectedPath || null });
+      }
+      if (selectedPath && selectedPath !== loadedPath) {
+        return loadConfig({ silent: true, configPath: selectedPath });
+      }
+      return currentConfigPayload;
+    }
+
+    function collectConfigFromForm() {
+      const config = ensureConfigLoaded();
+      const mode = detectConfigMode(config);
+      config.agent_id = readStr('agent-id', config.agent_id || '');
+      config.job_timeout_seconds = readInt('job-timeout-seconds', config.job_timeout_seconds || 600);
+      config.max_concurrent_agent_probes = readInt('max-concurrent-agent-probes', config.max_concurrent_agent_probes || 1);
+      if (mode === 'yandex') {
+        const yandex = { ...(config.yandex || {}) };
+        let zoneSubnetPairs;
+        try {
+          zoneSubnetPairs = JSON.parse(document.getElementById('zone-subnet-pairs').value || '[]');
+        } catch (error) {
+          throw new Error(`Zone/Subnet JSON сломан: ${error}`);
+        }
+        yandex.parallel_workers = readInt('parallel-workers', yandex.parallel_workers || 4);
+        yandex.max_attempts = readInt('max-attempts', yandex.max_attempts || 1000000);
+        yandex.name_prefix = readStr('name-prefix', yandex.name_prefix || 'ipparser-yc');
+        yandex.cores = readInt('cores', yandex.cores || 2);
+        yandex.memory_gb = readInt('memory-gb', yandex.memory_gb || 2);
+        yandex.disk_gb = readInt('disk-gb', yandex.disk_gb || 15);
+        yandex.core_fraction = readInt('core-fraction', yandex.core_fraction || 20);
+        yandex.local_ready_timeout = readInt('local-ready-timeout', yandex.local_ready_timeout || 90);
+        yandex.local_ready_poll_interval = readInt('local-ready-poll-interval', yandex.local_ready_poll_interval || 3);
+        yandex.operation_timeout = readInt('operation-timeout', yandex.operation_timeout || 900);
+        yandex.filtered_prefix_min_interval_seconds = readFloat('filtered-prefix-delay', yandex.filtered_prefix_min_interval_seconds ?? 1.5);
+        yandex.stop_on_accept = readCheckbox('stop-on-accept');
+        yandex.delete_instance_on_finish = readCheckbox('delete-instance-on-finish');
+        yandex.stop_on_local_failure = readCheckbox('stop-on-local-failure');
+        yandex.zone_subnet_pairs = Array.isArray(zoneSubnetPairs) ? zoneSubnetPairs : [];
+        config.yandex = yandex;
+      }
+      return config;
+    }
+
+    async function saveConfig() {
+      await ensureSelectedConfigLoaded();
+      const configPath = document.getElementById('config-path').value;
+      const payload = collectConfigFromForm();
+      const query = configPath ? `?config_path=${encodeURIComponent(configPath)}` : '';
+      const response = await apiFetch(`/api/campaign/config${query}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }, true);
+      const data = await response.json();
+      populateConfigForm(data);
+      setStatus('Конфиг сохранён.', 'good');
+      return data;
+    }
+
+    async function startCampaign() {
+      await ensureSelectedConfigLoaded();
+      const configPath = document.getElementById('config-path').value;
+      const query = configPath ? `?config_path=${encodeURIComponent(configPath)}` : '';
+      await apiFetch(`/api/campaign/start${query}`, { method: 'POST' }, true);
+      setStatus('Кампания запущена.', 'good');
+      await refreshStatus();
+    }
+
+    async function stopCampaign() {
+      await apiFetch('/api/campaign/stop?wait=true&timeout_seconds=20', { method: 'POST' }, true);
+      setStatus('Кампания остановлена или остановка уже завершается.', 'warn');
+      await refreshStatus();
+    }
+
+    function renderAttempt(attempt) {
+      const filtered = attempt.skip_reason === 'prefix_filtered';
+      let local = '<span class="warn">-</span>';
+      if (!filtered) {
+        local = attempt.local_ready === true
+          ? '<span class="ok">ok</span>'
+          : attempt.local_ready === false
+            ? '<span class="fail">fail</span>'
+            : '<span class="warn">-</span>';
+      }
+      let agent = '<span class="warn">-</span>';
+      if (filtered) {
+        agent = '<span class="warn">filtered</span>';
+      } else if (attempt.agent_result) {
+        const candidateState = attempt.agent_result.candidate_state || attempt.agent_result.job_state;
+        agent = candidateState === 'accepted'
+          ? '<span class="ok">accepted</span>'
+          : `<span class="fail">${esc(candidateState)}</span>`;
+      } else if (attempt.probe_error) {
+        agent = '<span class="warn">probe failed</span>';
+      } else if (attempt.infrastructure_error) {
+        agent = '<span class="warn">infra error</span>';
+      }
+      const rotate = attempt.rotate?.next_public_ipv4 || attempt.swap?.create?.ip || '-';
+      return `<tr>
+        <td>${esc(attempt.index)}</td>
+        <td><code>${esc(attempt.ip)}</code></td>
+        <td>${local}</td>
+        <td>${agent}</td>
+        <td><code>${esc(rotate)}</code></td>
+      </tr>`;
+    }
+
+    function renderWorkers(provider) {
+      const workers = provider.workers || [];
+      if (!workers.length) return '';
+      return `
+        <h3 style="margin-top: 16px;">Workers</h3>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Worker</th><th>Zone</th><th>State</th><th>Attempts</th><th>Current IP</th><th>Accepted</th></tr>
+          </thead>
+          <tbody>
+            ${workers.map((worker) => {
+              const currentIp = worker.instance?.public_ipv4?.[0] || worker.attempts?.slice(-1)?.[0]?.ip || '-';
+              return `<tr>
+                <td>${esc(worker.index)}</td>
+                <td>${esc(worker.name)}</td>
+                <td><code>${esc(worker.zone_id || '-')}</code></td>
+                <td>${stateBadge(worker.state)}</td>
+                <td>${esc(worker.attempt_count ?? 0)}</td>
+                <td><code>${esc(currentIp)}</code></td>
+                <td>${esc((worker.accepted_ips || []).length)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderProvider(provider) {
+      const attempts = provider.attempts || [];
+      const recentAttempts = attempts.slice(-12).reverse();
+      const summary = provider.summary || {};
+      const target = provider.server?.id || provider.instance?.id || '-';
+      return `<article class="provider">
+        <div class="provider-head">
+          <div>
+            <div class="provider-title">${esc(provider.name)}</div>
+            <div class="provider-meta">
+              ${stateBadge(provider.state)}
+              <span>type: <code>${esc(provider.type)}</code></span>
+              <span>target: <code>${esc(target)}</code></span>
+              <span>started: ${esc(fmtTs(provider.started_at))}</span>
+            </div>
+          </div>
+        </div>
+        <div class="kv">
+          <div class="cell"><div class="k">Attempted</div><div class="v">${esc(summary.attempts ?? provider.attempt_count ?? 0)}</div></div>
+          <div class="cell"><div class="k">Accepted</div><div class="v">${esc(summary.accepted ?? 0)}</div></div>
+          <div class="cell"><div class="k">Rejected</div><div class="v">${esc(summary.agent_rejected ?? 0)}</div></div>
+          <div class="cell"><div class="k">Filtered</div><div class="v">${esc(summary.filtered ?? 0)}</div></div>
+          <div class="cell"><div class="k">Infra Errors</div><div class="v">${esc(summary.infra_errors ?? 0)}</div></div>
+        </div>
+        ${provider.limit_error ? `<pre>${esc(JSON.stringify(provider.limit_error, null, 2))}</pre>` : ''}
+        ${provider.last_probe_error ? `<pre>${esc(JSON.stringify(provider.last_probe_error, null, 2))}</pre>` : ''}
+        ${provider.last_infra_error ? `<pre>${esc(JSON.stringify(provider.last_infra_error, null, 2))}</pre>` : ''}
+        ${provider.error ? `<pre>${esc(JSON.stringify(provider.error, null, 2))}</pre>` : ''}
+        ${renderWorkers(provider)}
+        <h3 style="margin-top: 16px;">Последние попытки</h3>
+        <table>
+          <thead>
+            <tr><th>#</th><th>IP</th><th>Local 443</th><th>Agent</th><th>Next / Swap</th></tr>
+          </thead>
+          <tbody>${recentAttempts.map(renderAttempt).join('') || '<tr><td colspan="5" class="empty">Пока пусто</td></tr>'}</tbody>
+        </table>
+      </article>`;
+    }
+
+    function renderLog(log) {
+      const extra = log.extra ? `<pre>${esc(JSON.stringify(log.extra, null, 2))}</pre>` : '';
+      return `<div class="log">
+        <div class="log-meta">${esc(fmtTs(log.timestamp))} • ${esc(log.level)}</div>
+        <div>${esc(log.message)}</div>
+        ${extra}
+      </div>`;
+    }
+
+    async function refreshStatus() {
+      try {
+        const response = await fetch('/api/campaign/status', { cache: 'no-store' });
+        const data = await response.json();
+        document.getElementById('campaign-state').innerHTML = stateBadge(data.state);
+        document.getElementById('campaign-phase').textContent = data.phase || '-';
+        document.getElementById('campaign-providers').textContent = String((data.providers || []).length);
+        document.getElementById('campaign-updated').textContent = fmtTs(data.updated_at);
+        document.getElementById('providers').innerHTML = (data.providers || []).map(renderProvider).join('') || '<div class="empty">Кампания ещё не стартовала.</div>';
+        document.getElementById('logs').innerHTML = (data.logs || []).slice().reverse().slice(0, 60).map(renderLog).join('') || '<div class="empty">Логов пока нет.</div>';
+        await refreshAgentLive();
+      } catch (error) {
+        document.getElementById('logs').innerHTML = `<div class="log"><div class="log-meta">UI error</div><pre>${esc(String(error))}</pre></div>`;
+      }
+    }
+
+    async function boot() {
+      const savedToken = localStorage.getItem(TOKEN_KEY);
+      if (savedToken) {
+        document.getElementById('admin-token').value = savedToken;
+      }
+      try {
+        if (savedToken) {
+          await loadAgents();
+          await loadConfig();
+        }
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+      await refreshStatus();
+      setInterval(refreshStatus, 3000);
+    }
+
+    document.getElementById('save-token-btn').addEventListener('click', async () => {
+      try {
+        saveToken();
+        await loadAgents();
+        await loadConfig();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('load-config-btn').addEventListener('click', async () => {
+      try {
+        await loadConfig();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('load-agents-btn').addEventListener('click', async () => {
+      try {
+        await loadAgents();
+        setStatus('Список агентов обновлён.', 'good');
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('save-config-btn').addEventListener('click', async () => {
+      try {
+        await saveConfig();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('save-and-start-btn').addEventListener('click', async () => {
+      try {
+        await saveConfig();
+        await startCampaign();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('start-campaign-btn').addEventListener('click', async () => {
+      try {
+        await startCampaign();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('stop-campaign-btn').addEventListener('click', async () => {
+      try {
+        await stopCampaign();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+
+    document.getElementById('manual-probe-btn').addEventListener('click', async () => {
+      try {
+        await runManualProbe();
+      } catch (error) {
+        document.getElementById('manual-probe-result').textContent = String(error);
+      }
+    });
+
+    document.querySelectorAll('[data-workers]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.getElementById('parallel-workers').value = button.dataset.workers || '4';
+        renderZonePreview();
+      });
+    });
+
+    document.getElementById('config-path').addEventListener('change', async () => {
+      try {
+        await loadConfig();
+      } catch (error) {
+        setStatus(String(error), 'bad');
+      }
+    });
+    document.getElementById('parallel-workers').addEventListener('input', renderZonePreview);
+    document.getElementById('zone-subnet-pairs').addEventListener('input', renderZonePreview);
+    document.getElementById('agent-id').addEventListener('change', refreshAgentLive);
+
+    boot();
+  </script>
+</body>
+</html>
